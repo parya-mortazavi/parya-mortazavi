@@ -10,9 +10,9 @@
 
 ### 🚀 About Me
 
-BSc in Bioinformatics @sapienzaroma | MSc student in Health Informatics @polimi × @unisr
+MSc student at Politecnico di Milano & Vita-Salute San Raffaele University, with a BSc in Bioinformatics from Sapienza University of Rome.
 
-🔭 &nbsp;I'm currently working on **AI and computational biology projects for my research portfolio**
+🔭 &nbsp; My interests lie at the intersection of machine learning, computational biology and healthcare, particularly in **precision medicine, drug discovery, and neuroscience.**
 
 ### 🛠️ Tech Stack
 
