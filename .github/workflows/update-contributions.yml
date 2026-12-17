@@ -1,0 +1,90 @@
+name: Update Contributed Repositories
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Runs automatically every day at midnight UTC
+  workflow_dispatch:   # Lets you trigger it manually anytime
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch contributions and update README
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USERNAME: parya-mortazavi
+        run: |
+          python3 - << 'EOF'
+          import os, re, json, urllib.request
+
+          username = os.environ["USERNAME"]
+          token = os.environ["GH_TOKEN"]
+
+          query = """
+          query($login: String!) {
+            user(login: $login) {
+              repositoriesContributedTo(first: 100, contributionTypes: [COMMIT, PULL_REQUEST], includeUserRepositories: false, orderBy: {field: PUSHED_AT, direction: DESC}) {
+                totalCount
+                nodes {
+                  nameWithOwner
+                  url
+                }
+              }
+            }
+          }
+          """
+
+          req = urllib.request.Request(
+              "https://github.com",
+              data=json.dumps({"query": query, "variables": {"login": username}}).encode(),
+              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+          )
+
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode())
+
+          repos_data = data["data"]["user"]["repositoriesContributedTo"]
+          nodes = repos_data["nodes"]
+          total = repos_data["totalCount"]
+
+          if not nodes:
+              line = "No external contributions yet."
+          else:
+              top_repos = [f"**[{r['nameWithOwner']}]({r['url']})**" for r in nodes[:3]]
+              remaining = total - len(top_repos)
+              
+              if len(top_repos) == 1:
+                  line = f"Contributed to {top_repos[0]}"
+              elif remaining > 0:
+                  other_word = "repository" if remaining == 1 else "repositories"
+                  line = f"Contributed to {', '.join(top_repos)} and {remaining} other {other_word}"
+              else:
+                  line = f"Contributed to {', '.join(top_repos[:-1])} and {top_repos[-1]}"
+
+          with open("README.md", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          updated = re.sub(
+              r"<!-- CONTRIBUTED-START -->.*?<!-- CONTRIBUTED-END -->",
+              f"<!-- CONTRIBUTED-START -->\n{line}\n<!-- CONTRIBUTED-END -->",
+              content,
+              flags=re.DOTALL
+          )
+
+          with open("README.md", "w", encoding="utf-8") as f:
+              f.write(updated)
+          EOF
+
+      - name: Commit and push changes
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add README.md
+          git diff --staged --quiet || git commit -m "Auto-update contributed repositories"
+          git push
