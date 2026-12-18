@@ -27,6 +27,7 @@ MSc student at Politecnico di Milano & Vita-Salute San Raffaele University, with
 ### 🤝 Contributions
 
 <!-- CONTRIBUTED-START -->
+Contributed to **[mratman1/Fingerprint_Viral_Attachment_Hackaton](https://github.com/mratman1/Fingerprint_Viral_Attachment_Hackaton)**
 <!-- CONTRIBUTED-END -->
 
 ### 🔗 Connect With Me
