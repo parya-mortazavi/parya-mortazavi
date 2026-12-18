@@ -2,8 +2,8 @@ name: Update Contributed Repositories
 
 on:
   schedule:
-    - cron: '0 0 * * *' # Runs automatically every day at midnight UTC
-  workflow_dispatch:   # Lets you trigger it manually anytime
+    - cron: '0 0 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,12 +19,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: parya-mortazavi
+          GRAPHQL_URL: ${{ github.graphql_url }}
         run: |
           python3 - << 'EOF'
           import os, re, json, urllib.request
 
           username = os.environ["USERNAME"]
           token = os.environ["GH_TOKEN"]
+          graphql_url = os.environ["GRAPHQL_URL"]
 
           query = """
           query($login: String!) {
@@ -41,13 +43,20 @@ jobs:
           """
 
           req = urllib.request.Request(
-              "https://github.com",
+              graphql_url,
               data=json.dumps({"query": query, "variables": {"login": username}}).encode(),
-              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json",
+                  "User-Agent": "GitHub-Actions-README-Updater"
+              }
           )
 
           with urllib.request.urlopen(req) as resp:
               data = json.loads(resp.read().decode())
+
+          if "errors" in data:
+              raise RuntimeError(f"GraphQL Error: {data['errors']}")
 
           repos_data = data["data"]["user"]["repositoriesContributedTo"]
           nodes = repos_data["nodes"]
@@ -70,6 +79,9 @@ jobs:
           with open("README.md", "r", encoding="utf-8") as f:
               content = f.read()
 
+          if "<!-- CONTRIBUTED-START -->" not in content:
+              raise RuntimeError("Placeholder tags not found in README.md")
+
           updated = re.sub(
               r"<!-- CONTRIBUTED-START -->.*?<!-- CONTRIBUTED-END -->",
               f"<!-- CONTRIBUTED-START -->\n{line}\n<!-- CONTRIBUTED-END -->",
@@ -83,7 +95,7 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.email "github-actions[bot]@https://github.com"
           git config --local user.name "github-actions[bot]"
           git add README.md
           git diff --staged --quiet || git commit -m "Auto-update contributed repositories"
